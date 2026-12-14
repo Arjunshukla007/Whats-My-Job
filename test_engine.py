@@ -71,6 +71,22 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(plan["role"], role)
             self.assertTrue(all(len(d["tasks"]) >= 2 for d in plan["days"]))
 
+    def test_job_description_match_reports_matched_and_missing_skills(self):
+        profile = {**P, "skills": "Python, SQL, Pandas"}
+        result = E.analyze_job_description(profile, "We need Python, SQL, Docker and FastAPI experience for this role.")
+        self.assertEqual(result["matched"], ["Python", "SQL"])
+        self.assertEqual(result["missing"], ["FastAPI", "Docker"])
+        self.assertEqual(result["score"], 50)
+
+    def test_job_description_match_rejects_short_input(self):
+        with self.assertRaises(ValueError):
+            E.analyze_job_description(P, "Python SQL")
+
+    def test_job_description_match_handles_unrecognized_skills(self):
+        result = E.analyze_job_description(P, "This role requires excellent stakeholder collaboration and ownership.")
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["recognized_count"], 0)
+
     def test_far_future_days_use_job_phase(self):
         plan = E.build_plan(P)
         self.assertEqual(E.phase_of(plan, 500), 3)
