@@ -5,6 +5,7 @@ Run:  streamlit run app.py
 from __future__ import annotations
 
 import datetime as dt
+import importlib
 import html
 import io
 import json
@@ -375,7 +376,8 @@ def tab_job_match(a: dict) -> None:
         submitted = st.form_submit_button("Analyse skill match", type="primary")
     if submitted:
         try:
-            st.session_state["job_match_result"] = E.analyze_job_description(a["profile"], description)
+            engine = importlib.reload(E)
+            st.session_state["job_match_result"] = engine.analyze_job_description(a["profile"], description)
             st.session_state["job_match_description"] = description
         except ValueError as exc:
             st.warning(str(exc))
