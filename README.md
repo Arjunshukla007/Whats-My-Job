@@ -17,7 +17,7 @@ A Python and Streamlit career-guidance application for fresh graduates. It helps
 
 ## Important implementation note
 
-The current career-matching and guidance engine is rule-based rather than generative AI. Career matching uses keyword scoring, task plans use per-career task pools, and PDF search uses TF-IDF-style ranking over document sentences. The project does not claim LLM-powered generation.
+The career-matching, job-description analysis and guidance engine is rule-based rather than generative AI. Career matching uses keyword scoring, job matching uses a maintained skill taxonomy, task plans use per-career task pools, and PDF search uses TF-IDF-style ranking over document sentences. The project does not claim LLM-powered generation.
 
 ## Features
 
