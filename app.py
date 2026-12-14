@@ -361,6 +361,70 @@ def tab_pdf(a: dict) -> None:
                 st.markdown(f"> “{md_escape(c['quote'])}”")
 
 
+
+def tab_job_match(a: dict) -> None:
+    st.subheader("Job description match")
+    st.caption("Compare the skills in your profile with a job description. The result is explainable keyword coverage—not an ATS score or a hiring prediction.")
+    st.write(f"**Profile skills:** {a['profile'].get('skills') or 'None listed'}")
+    with st.form("job_match_form"):
+        description = st.text_area(
+            "Paste the full job description",
+            height=260,
+            placeholder="Responsibilities, required skills, qualifications and tools…",
+        )
+        submitted = st.form_submit_button("Analyse skill match", type="primary")
+    if submitted:
+        try:
+            st.session_state["job_match_result"] = E.analyze_job_description(a["profile"], description)
+            st.session_state["job_match_description"] = description
+        except ValueError as exc:
+            st.warning(str(exc))
+
+    result = st.session_state.get("job_match_result")
+    if not result:
+        st.info("Your profile skills are compared with recognized skills explicitly mentioned in the job description.")
+        return
+    if result["score"] is None:
+        st.warning(result["guidance"][0])
+        return
+
+    st.divider()
+    st.metric("Recognized skill coverage", f"{result['score']}%", help="Matched recognized skills divided by all recognized skills in the job description.")
+    st.caption(f"{len(result['matched'])} matched · {len(result['missing'])} to develop · {result['recognized_count']} recognized in total")
+    left, right = st.columns(2)
+    with left:
+        st.markdown("**Skills already in your profile**")
+        if result["matched"]:
+            for skill in result["matched"]:
+                st.success(skill)
+        else:
+            st.write("No direct matches found.")
+    with right:
+        st.markdown("**Skills to develop**")
+        if result["missing"]:
+            for skill in result["missing"]:
+                st.warning(skill)
+        else:
+            st.write("No recognized gaps found.")
+    st.markdown("**Suggested next steps**")
+    for item in result["guidance"]:
+        st.write(f"- {item}")
+    st.caption(f"Method: {result['method']}")
+    report = [
+        "# WhatsMyJob — Job Description Match",
+        f"Target role: {result['role']}",
+        f"Recognized skill coverage: {result['score']}%",
+        f"Matched: {', '.join(result['matched']) or 'None'}",
+        f"Skills to develop: {', '.join(result['missing']) or 'None'}",
+        "",
+        "## Suggested next steps",
+        *[f"- {item}" for item in result["guidance"]],
+        "",
+        f"Method: {result['method']}",
+        "This report is a keyword-based aid, not an ATS score or hiring prediction.",
+    ]
+    st.download_button("Download match report (.md)", "\n".join(report), file_name="whatsmyjob-match-report.md", mime="text/markdown")
+
 def tab_jobs(a: dict) -> None:
     st.subheader("Job tracker")
     with st.form("addjob", clear_on_submit=True):
@@ -422,8 +486,8 @@ def main() -> None:
     if not a["plan"]:
         welcome()
         return
-    names = ["Today", "Roadmap", "Mentor", "Resume", "PDF", "Jobs", "More"]
-    for tab, fn in zip(st.tabs(names), (tab_today, tab_roadmap, tab_mentor, tab_resume, tab_pdf, tab_jobs, tab_more)):
+    names = ["Today", "Roadmap", "Mentor", "Resume", "PDF", "Job Match", "Jobs", "More"]
+    for tab, fn in zip(st.tabs(names), (tab_today, tab_roadmap, tab_mentor, tab_resume, tab_pdf, tab_job_match, tab_jobs, tab_more)):
         with tab:
             fn(a)
     st.caption("Rule-based and offline: no AI model, no tracking. Built with Python and Streamlit.")

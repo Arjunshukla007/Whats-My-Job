@@ -426,3 +426,105 @@ def search_doc(pages: list[str], question: str, k: int = 3) -> dict[str, Any]:
         return {"answer": "I could not find that in your document. Try different keywords from the PDF.", "citations": [], "unverified": 0}
     return {"answer": f"I found {len(cites)} matching passage(s) in your PDF. These are exact quotes from your document (offline search, not AI-written):",
             "citations": cites, "unverified": 0}
+
+
+
+# ---------------------------------------------------------------- job description intelligence
+# Canonical skill names mapped to common wording found in job descriptions.
+_SKILL_ALIASES: dict[str, tuple[str, ...]] = {
+    "Python": ("python",),
+    "SQL": ("sql", "structured query language"),
+    "Excel": ("excel", "microsoft excel", "ms excel"),
+    "Power BI": ("power bi", "powerbi"),
+    "Tableau": ("tableau",),
+    "Statistics": ("statistics", "statistical analysis"),
+    "Pandas": ("pandas",),
+    "NumPy": ("numpy",),
+    "Scikit-learn": ("scikit-learn", "scikit learn", "sklearn"),
+    "Machine Learning": ("machine learning", "ml algorithms"),
+    "Deep Learning": ("deep learning",),
+    "NLP": ("natural language processing", "nlp"),
+    "PyTorch": ("pytorch",),
+    "TensorFlow": ("tensorflow",),
+    "RAG": ("retrieval augmented generation", "retrieval-augmented generation", "rag"),
+    "LLMs": ("large language model", "large language models", "llm", "llms"),
+    "LangChain": ("langchain",),
+    "Prompt Engineering": ("prompt engineering", "prompt design"),
+    "OpenAI API": ("openai api", "openai"),
+    "Hugging Face": ("hugging face", "huggingface"),
+    "FastAPI": ("fastapi",),
+    "Flask": ("flask",),
+    "Streamlit": ("streamlit",),
+    "REST APIs": ("rest api", "rest apis", "restful api", "restful apis"),
+    "Docker": ("docker", "containerization", "containerisation"),
+    "Git": ("git", "github", "version control"),
+    "AWS": ("amazon web services", "aws"),
+    "Azure": ("microsoft azure", "azure"),
+    "JavaScript": ("javascript",),
+    "TypeScript": ("typescript",),
+    "React": ("react", "react.js", "reactjs"),
+    "HTML": ("html",),
+    "CSS": ("css",),
+    "Figma": ("figma",),
+    "SEO": ("search engine optimization", "search engine optimisation", "seo"),
+    "Google Analytics": ("google analytics", "ga4"),
+    "Tally": ("tally", "tally prime"),
+    "GST": ("gst", "goods and services tax"),
+    "Communication": ("communication skills", "verbal communication", "written communication"),
+    "Project Management": ("project management", "project coordination"),
+    "Agile": ("agile", "scrum"),
+    "Testing": ("unit testing", "pytest", "software testing", "test automation"),
+}
+
+
+def _contains_phrase(text: str, phrase: str) -> bool:
+    """Match a skill phrase without accidentally matching inside another word."""
+    return bool(re.search(r"(?<![a-z0-9])" + re.escape(phrase.lower()) + r"(?![a-z0-9])", text.lower()))
+
+
+def extract_skills(text: str) -> list[str]:
+    """Return recognized skills in stable taxonomy order; this is keyword extraction, not an NLP model."""
+    source = text or ""
+    return [
+        canonical for canonical, aliases in _SKILL_ALIASES.items()
+        if any(_contains_phrase(source, alias) for alias in aliases)
+    ]
+
+
+def analyze_job_description(profile: Profile, job_description: str) -> dict[str, Any]:
+    """Compare profile skills with skills explicitly mentioned in a job description.
+
+    The score is transparent keyword coverage, not an ATS score or hiring prediction.
+    """
+    description = (job_description or "").strip()
+    if len(description) < 40:
+        raise ValueError("Paste a fuller job description (at least 40 characters) to analyse it.")
+
+    required = extract_skills(description)
+    candidate = set(extract_skills(str(profile.get("skills") or "")))
+    matched = [skill for skill in required if skill in candidate]
+    missing = [skill for skill in required if skill not in candidate]
+    score = round(100 * len(matched) / len(required)) if required else None
+
+    if not required:
+        guidance = ["No supported skills were recognized. Add a job description with specific tools, technologies or competencies."]
+    else:
+        guidance = [
+            f"Prioritize learning {skill} and build a small project that demonstrates it."
+            for skill in missing[:5]
+        ]
+        if not missing:
+            guidance.append("Your listed skills cover every recognized skill in this description. Validate depth with practical examples.")
+        elif len(missing) > 5:
+            guidance.append(f"Also review {len(missing) - 5} additional skill gap(s) after the top five.")
+
+    return {
+        "role": pick_role(profile),
+        "score": score,
+        "required": required,
+        "matched": matched,
+        "missing": missing,
+        "recognized_count": len(required),
+        "guidance": guidance,
+        "method": "Exact phrase and alias matching against a maintained skill taxonomy; no model inference.",
+    }
