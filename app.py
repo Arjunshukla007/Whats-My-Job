@@ -423,7 +423,7 @@ def tab_job_match(a: dict) -> None:
         f"Method: {result['method']}",
         "This report is a keyword-based aid, not an ATS score or hiring prediction.",
     ]
-    st.download_button("Download match report (.md)", "\\n".join(report), file_name="whatsmyjob-match-report.md", mime="text/markdown")
+    st.download_button("Download match report (.md)", "\n".join(report), file_name="whatsmyjob-match-report.md", mime="text/markdown")
 
 def tab_jobs(a: dict) -> None:
     st.subheader("Job tracker")
